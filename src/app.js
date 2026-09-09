@@ -36,11 +36,7 @@ app.use(session({
     }
 }));
 
-// Routes declaration
-// e.g. import healthcheckRouter from "./routes/healthcheck.routes.js";
-// app.use("/api/v1/healthcheck", healthcheckRouter);
 
-// Global error handling middleware
 app.use(errorHandler);
 
 export { app };
