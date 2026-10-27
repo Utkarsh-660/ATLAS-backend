@@ -1,23 +1,24 @@
 import multer from "multer";
 import { ApiError } from "../utils/ApiError.js";
 
-// Store file in memory as Buffer
 const storage = multer.memoryStorage();
 
-const fileFilter = (req, file, cb) => {
-    const allowedTypes = [
-        "image/jpeg",
-        "image/png",
-        "application/pdf",
-        "image/webp",
-        "application/octet-stream"
-    ];
+const allowedMimeTypes = [
+    // Images
+    "image/jpeg",
+    "image/png",
+    "image/webp",
+    "image/gif",
+    // PDF
+    "application/pdf",
+];
 
-    if (allowedTypes.includes(file.mimetype)) {
-        return cb(null, true);
+const fileFilter = (req, file, cb) => {
+    if (allowedMimeTypes.includes(file.mimetype)) {
+        cb(null, true);
     } else {
-        return cb(
-            new ApiError(400, `File type ${file.mimetype} is not supported. Only images and PDFs are allowed.`),
+        cb(
+            new ApiError(400, `Unsupported file type: ${file.mimetype}. Only images and PDFs are allowed.`),
             false
         );
     }
@@ -26,10 +27,9 @@ const fileFilter = (req, file, cb) => {
 const upload = multer({
     storage,
     limits: {
-        fileSize: 10 * 1024 * 1024 // 10MB
+        fileSize: 10 * 1024 * 1024, // 10 MB
     },
-    fileFilter
+    fileFilter,
 });
 
-export default upload;
 export { upload };

@@ -12,12 +12,7 @@ cloudinary.config({
     api_secret: process.env.CLOUDINARY_API_SECRET
 });
 
-/**
- * Uploads a file buffer directly to Cloudinary using streams
- * @param {Buffer} buffer - File buffer from req.file.buffer
- * @param {string} folder - Target folder name on Cloudinary (default: "atlas")
- * @returns {Promise<object>} Cloudinary upload response object
- */
+
 const uploadOnCloudinary = (buffer, folder = "atlas") => {
     return new Promise((resolve, reject) => {
         if (!buffer) {
@@ -41,11 +36,7 @@ const uploadOnCloudinary = (buffer, folder = "atlas") => {
     });
 };
 
-/**
- * Deletes an asset from Cloudinary by public ID
- * @param {string} publicId - Cloudinary public ID
- * @returns {Promise<object>} Cloudinary destroy response
- */
+
 const deleteFromCloudinary = async (publicId) => {
     try {
         if (!publicId) return null;

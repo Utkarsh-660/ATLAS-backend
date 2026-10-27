@@ -3,8 +3,9 @@ import cors from "cors";
 import session from "express-session";
 import dotenv from "dotenv";
 import MongoStore from "connect-mongo";
+import cookieParser from "cookie-parser";
 import { errorHandler } from "./middleware/errorhandler.middleware.js";
-
+import authRouter from "./routes/auth.routes.js"
 dotenv.config({
     path: "./.env"
 });
@@ -14,6 +15,7 @@ const app = express();
 app.use(express.json({ limit: "16kb" }));
 app.use(express.urlencoded({ limit: "16kb", extended: true }));
 app.use(express.static("public"));
+app.use(cookieParser());
 
 app.use(cors({
     origin: process.env.CORS_ORIGIN?.split(",") || "http://localhost:5173",
@@ -22,7 +24,7 @@ app.use(cors({
     credentials: true
 }));
 
-app.use(session({
+/**app.use(session({
     secret: process.env.SESSION_SECRET,
     resave: false,
     saveUninitialized: false,
@@ -34,9 +36,10 @@ app.use(session({
         secure: process.env.NODE_ENV === "production",
         maxAge: 24 * 60 * 60 * 1000
     }
-}));
-
+}));*/
+app.use("/api/v1/auth",authRouter);
 
 app.use(errorHandler);
+
 
 export { app };
