@@ -2,7 +2,7 @@
 
 import Mailgen from "mailgen";
 import nodemailer from "nodemailer"
-import { ApiError } from "./api-error.js";
+import { ApiError } from "./ApiError.js";
 import { GMAIL_APP_PASSWORD,GMAIL_USER } from "../constants.js";
 
 const transporter=nodemailer.createTransport({
@@ -72,4 +72,23 @@ const userVerificationMail = (name, verificationUrl) => {
     };
 };
 
-export { userVerificationMail,sendemail };
+const forgotPasswordMail = (name, resetUrl) => {
+    return {
+        body: {
+            name,
+            intro: "We received a request to reset your ATLAS account password.",
+            action: [
+                {
+                    instructions: "Click the button below to reset your password. This link expires in 20 minutes. If you did not request a password reset, ignore this email.",
+                    button: {
+                        color: "#E53E3E",
+                        text: "Reset my password",
+                        link: resetUrl,
+                    },
+                },
+            ],
+        },
+    };
+};
+
+export { userVerificationMail, forgotPasswordMail, sendemail };

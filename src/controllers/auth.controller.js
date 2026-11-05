@@ -3,7 +3,7 @@ import crypto from "crypto"
 import { User } from "../models/user.models.js";
 import { CLIENT_SECRET,CLIENT_ID,GOOGLE_REDIRECT_URI, CLIENT_URL } from "../constants.js";
 import { uploadOnCloudinary, deleteFromCloudinary } from "../utils/cloudinary.js";
-import { sendemail, userVerificationMail } from "../utils/mail.js";
+import { sendemail, userVerificationMail, forgotPasswordMail } from "../utils/mail.js";
 const generateTokensAndSave = async (user) => {
     const accessToken  = user.createAccesstoken();
     const refreshToken = user.createRefreshtoken();
@@ -114,7 +114,7 @@ const cookieOptions = {
     secure: process.env.NODE_ENV === "production",
     sameSite: "lax",
 };
-const redirectPath=needsProfile?"/complete-profile":"/dashbaord"
+const redirectPath=needsProfile?"/complete-profile":"/dashboard"
 return res
     .cookie("accessToken",  accessToken,  { ...cookieOptions, maxAge: 24 * 60 * 60 * 1000 })        
     .cookie("refreshToken", refreshToken, { ...cookieOptions, maxAge: 7  * 24 * 60 * 60 * 1000 })   
@@ -123,7 +123,8 @@ return res
      })
 
     const CompleteProfile= asyncHandler(async(req,res)=>{
-const {enrollmentNo,Branch}=req.body
+const {enrollmentNo}=req.body;
+const branch = req.body.branch || req.body.Branch;
 
 const alreadyTaken=await User.findOne({
     enrollmentNo:enrollmentNo,
@@ -135,7 +136,7 @@ if(alreadyTaken){
 const user = await User.findByIdAndUpdate(
         req.user._id,
         { $set: { enrollmentNo: enrollmentNo,
-             branch: Branch.trim() } },
+             branch: (branch || "").trim() } },
         { new: true, runValidators: true }
     ).select("-password -refreshToken");
  return res
@@ -224,7 +225,12 @@ const register = asyncHandler(async (req, res) => {
 
 const Login=asyncHandler(async(req,res)=>{
     const {enrollmentNo,email,password}=req.body
-    const user=await User.findOne({$or:[{ email: email.toLowerCase()},{enrollmentNo}]})
+    const user = await User.findOne({
+        $or: [
+            { email: email?.toLowerCase() },
+            { enrollmentNo }
+        ]
+    });
     if(!user){
         throw new ApiError(400,"User does not exist");
     }
@@ -257,12 +263,13 @@ return res
 })
 
 
+
 const Logout=asyncHandler(async(req,res)=>{
 const id=req.user._id;
-const user=await User.findByIdAndDelete(id,{
+await User.findByIdAndUpdate(id,{
     $unset:{
         refreshToken:""
-    },  
+    },
 },
  {new:true}
 )
@@ -277,7 +284,121 @@ res.clearCookie("accessToken",options)
 .json(new ApiResponse(200,[],"Successfully Logout"));
 })
 
+const changePassword=asyncHandler(async(req,res)=>{
+    const {oldPassword,newPassword}=req.body
+
+    if(!oldPassword || !newPassword){
+        throw new ApiError(400,"Old password and new password are required");
+    }
+
+    const user=await User.findById(req.user._id)
+
+    const isOldPasswordCorrect=await user.isPasswordCorrect(oldPassword)
+
+    if(!isOldPasswordCorrect){
+        throw new ApiError(400,"Old password is incorrect");
+    }
+
+    user.password=newPassword
+    await user.save({validateBeforeSave:false})
+
+    return res
+        .status(200)
+        .json(new ApiResponse(200,{},"Password changed successfully"))
+})
 
 
+const VerifyEmail=asyncHandler(async(req,res)=>{
+    const {VerificationToken}=req.params
 
-export {googleLogin,googleCallback,CompleteProfile,register,Login};
+    if(!VerificationToken){
+        throw new ApiError(400,"Verification token is required");
+    }
+
+    // Hash the incoming raw token to compare against the hashed one stored in DB
+    const hashedToken=crypto.createHash("sha256").update(VerificationToken).digest("hex")
+
+    // Find user whose token matches AND has not expired
+    const user=await User.findOne({
+        emailVerificationtoken:hashedToken,
+        emailVerificationexpiry:{$gt:Date.now()}
+    })
+
+    if(!user){
+        throw new ApiError(400,"Verification token is invalid or has expired");
+    }
+
+    // Mark verified and clear the token fields from DB
+    user.isEmailVerified=true
+    user.emailVerificationtoken=undefined
+    user.emailVerificationexpiry=undefined
+    await user.save({validateBeforeSave:false})
+
+    return res
+        .status(200)
+        .json(new ApiResponse(200,{},"Email verified successfully"))
+})
+
+const forgotPasswordRequest=asyncHandler(async(req,res)=>{
+    const {email}=req.body;
+    const user=await User.findOne({email});
+    if(!user){
+        throw new ApiError(400,"User does not exist");
+    }
+const {hashedtoken,unhashedtoken,tokenexpiry}=user.generatetemporarytokens()
+user.forgotPasswordtoken=hashedtoken ;
+user.forgotPasswordexpiry=tokenexpiry
+await user.save({validateBeforeSave:false})
+
+const resetUrl=`${process.env.CLIENT_URL}/reset-password/${unhashedtoken}`
+
+const mailgencontent=forgotPasswordMail(user.name,resetUrl)
+const options={
+    email:user.email,
+    subject:"Reset your ATLAS password",
+    mailgencontent,
+}
+
+await sendemail(options)
+
+return res
+    .status(200)
+    .json(new ApiResponse(200,{},"Password reset link sent to your email"))
+
+})
+const resetPassword=asyncHandler(async(req,res)=>{
+    const {token}=req.params
+    const {newPassword}=req.body
+
+    if(!token){
+        throw new ApiError(400,"Reset token is required");
+    }
+    if(!newPassword){
+        throw new ApiError(400,"New password is required");
+    }
+
+    // Hash the incoming token to compare with hashed one in DB
+    const hashedToken=crypto.createHash("sha256").update(token).digest("hex")
+
+    // Find user with valid token that hasn't expired
+    const user=await User.findOne({
+        forgotPasswordtoken:hashedToken,
+        forgotPasswordexpiry:{$gt:Date.now()}
+    })
+
+    if(!user){
+        throw new ApiError(400,"Reset token is invalid or has expired");
+    }
+
+    // Change password and clear the reset token fields
+    user.password=newPassword
+    user.forgotPasswordtoken=undefined
+    user.forgotPasswordexpiry=undefined
+    await user.save({validateBeforeSave:false})
+
+    return res
+        .status(200)
+        .json(new ApiResponse(200,{},"Password reset successfully"))
+})
+
+export {googleLogin,googleCallback,CompleteProfile,register,Login,Logout,changePassword,VerifyEmail,forgotPasswordRequest,resetPassword};

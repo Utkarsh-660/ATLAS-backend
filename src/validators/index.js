@@ -5,6 +5,10 @@ import { body } from "express-validator";
 
 const UserRegisterValidator = () => {
     return [
+        body("name")
+            .notEmpty().withMessage("Name is required")
+            .trim(),
+
         body("email")
             .isEmail().withMessage("Invalid email address")
             .trim(),
@@ -22,23 +26,19 @@ const UserRegisterValidator = () => {
     ];
 };
 
-const LoginValidator=()=>{
+const LoginValidator = () => {
     return [
-body("email")
-.isEmail()
-.withMessage("Invalid Email address")
-.notEmpty()
-.withMessage("Email is requried")
-.trim()
-,
-body("enrollmentNo")
-.notEmpty()
-.withMessage("enrollment number is required")
+        body("email")
+            .isEmail().withMessage("Invalid email address")
+            .notEmpty().withMessage("Email is required")
+            .trim(),
 
-.body("password")
-.notEmpty()
-.withMessage("Password is required")
-    ]
-}
-export { UserRegisterValidator };
+        body("enrollmentNo")
+            .notEmpty().withMessage("Enrollment number is required"),
 
+        body("password")
+            .notEmpty().withMessage("Password is required"),
+    ];
+};
+
+export { UserRegisterValidator, LoginValidator };

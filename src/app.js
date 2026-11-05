@@ -5,7 +5,10 @@ import dotenv from "dotenv";
 import MongoStore from "connect-mongo";
 import cookieParser from "cookie-parser";
 import { errorHandler } from "./middleware/errorhandler.middleware.js";
-import authRouter from "./routes/auth.routes.js"
+import authRouter from "./routes/auth.routes.js";
+import subjectRouter from "./routes/subject.routes.js";
+import unitRouter from "./routes/unit.routes.js";
+import topicRouter from "./routes/topic.routes.js";
 dotenv.config({
     path: "./.env"
 });
@@ -37,7 +40,10 @@ app.use(cors({
         maxAge: 24 * 60 * 60 * 1000
     }
 }));*/
-app.use("/api/v1/auth",authRouter);
+app.use("/api/v1/auth", authRouter);
+app.use("/api/v1/subject", subjectRouter);
+app.use("/api/v1/units", unitRouter);
+app.use("/api/v1/topic", topicRouter);
 
 app.use(errorHandler);
 
