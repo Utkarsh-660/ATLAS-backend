@@ -1,7 +1,7 @@
 import { asyncHandler,ApiError,ApiResponse } from "../utils/index.js";
 import crypto from "crypto"
 import { User } from "../models/user.models.js";
-import { CLIENT_SECRET,CLIENT_ID,GOOGLE_REDIRECT_URI, CLIENT_URL } from "../constants.js";
+import { CLIENT_SECRET,CLIENT_ID,GOOGLE_REDIRECT_URI, CLIENT_URL, BASE_URL } from "../constants.js";
 import { uploadOnCloudinary, deleteFromCloudinary } from "../utils/cloudinary.js";
 import { sendemail, userVerificationMail, forgotPasswordMail } from "../utils/mail.js";
 const generateTokensAndSave = async (user) => {
@@ -105,7 +105,7 @@ if(!user){
     }
   
 }
-const needsProfile = !user.enrollmentNo || !user.branch;
+const needsProfile = !user.enrollmentNo || !user.branch || !user.semester;
 
 const { accessToken, refreshToken } = await generateTokensAndSave(user);
 
@@ -123,8 +123,20 @@ return res
      })
 
     const CompleteProfile= asyncHandler(async(req,res)=>{
-const {enrollmentNo}=req.body;
+const {enrollmentNo, semester}=req.body;
 const branch = req.body.branch || req.body.Branch;
+
+    const normalizedBranch = (branch || "").trim();
+    const numericSemester = Number(semester);
+    if (
+        !/^\d+$/.test(String(enrollmentNo || "")) ||
+        !["AI-ML", "IIOT", "AI-DS", "AR"].includes(normalizedBranch) ||
+        !Number.isInteger(numericSemester) ||
+        numericSemester < 1 ||
+        numericSemester > 8
+    ) {
+        throw new ApiError(400, "Enter a valid enrollment number, branch, and semester");
+}
 
 const alreadyTaken=await User.findOne({
     enrollmentNo:enrollmentNo,
@@ -136,7 +148,8 @@ if(alreadyTaken){
 const user = await User.findByIdAndUpdate(
         req.user._id,
         { $set: { enrollmentNo: enrollmentNo,
-             branch: (branch || "").trim() } },
+             branch: normalizedBranch,
+             semester: numericSemester } },
         { new: true, runValidators: true }
     ).select("-password -refreshToken");
  return res
@@ -146,7 +159,7 @@ const user = await User.findByIdAndUpdate(
     })
 
 const register = asyncHandler(async (req, res) => {
-    const { name, email, password, enrollmentNo, branch } = req.body;
+    const { name, email, password, enrollmentNo, branch, semester } = req.body;
     const avatarFile = req.file;
 
     let uploadedAvatar = null;
@@ -173,6 +186,7 @@ const register = asyncHandler(async (req, res) => {
             password,
             enrollmentNo,
             branch,
+            semester,
             avatar: uploadedAvatar ? { url: uploadedAvatar.secure_url } : { url: "" },
         });
 
@@ -185,7 +199,10 @@ const register = asyncHandler(async (req, res) => {
         await user.save({ validateBeforeSave: false });
 
     
-        const verificationUrl = `${process.env.BASE_URL}/api/v1/auth/verify-email/${unhashedtoken}`;
+        if (!BASE_URL) {
+            throw new ApiError(500, "BASE_URL is not configured for email verification links");
+        }
+        const verificationUrl = `${BASE_URL.replace(/\/+$/, "")}/api/v1/auth/verify-email/${unhashedtoken}`;
 
        
         const mailgencontent = userVerificationMail(name, verificationUrl);
@@ -225,12 +242,10 @@ const register = asyncHandler(async (req, res) => {
 
 const Login=asyncHandler(async(req,res)=>{
     const {enrollmentNo,email,password}=req.body
-    const user = await User.findOne({
-        $or: [
-            { email: email?.toLowerCase() },
-            { enrollmentNo }
-        ]
-    });
+    const lookup = [];
+    if (email) lookup.push({ email: email.toLowerCase() });
+    if (enrollmentNo) lookup.push({ enrollmentNo });
+    const user = await User.findOne(lookup.length > 1 ? { $or: lookup } : lookup[0]);
     if(!user){
         throw new ApiError(400,"User does not exist");
     }
@@ -261,6 +276,15 @@ return res
     },"Login successful"));
 
 })
+
+const getCurrentUser = asyncHandler(async (req, res) => {
+    const user = await User.findById(req.user._id).select(
+        "name email avatar enrollmentNo branch semester isEmailVerified"
+    );
+    return res
+        .status(200)
+        .json(new ApiResponse(200, user, "Current user fetched successfully"));
+});
 
 
 
@@ -401,4 +425,4 @@ const resetPassword=asyncHandler(async(req,res)=>{
         .json(new ApiResponse(200,{},"Password reset successfully"))
 })
 
-export {googleLogin,googleCallback,CompleteProfile,register,Login,Logout,changePassword,VerifyEmail,forgotPasswordRequest,resetPassword};
+export {googleLogin,googleCallback,CompleteProfile,register,Login,getCurrentUser,Logout,changePassword,VerifyEmail,forgotPasswordRequest,resetPassword};

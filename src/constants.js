@@ -38,6 +38,7 @@ export const GOOGLE_REDIRECT_URI=process.env.GOOGLE_REDIRECT_URI
 export const MAILER_EMAIL    = process.env.MAILER_EMAIL;
 export const MAILER_PASSWORD = process.env.MAILER_PASSWORD;
 export const CLIENT_URL=process.env.CLIENT_URL
+export const BASE_URL=process.env.BASE_URL
 
 export const GMAIL_APP_PASSWORD=process.env.GMAIL_APP_PASSWORD
 export const GMAIL_USER=process.env.GMAIL_USER

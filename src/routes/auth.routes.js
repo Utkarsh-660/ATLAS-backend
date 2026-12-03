@@ -3,6 +3,7 @@ import {
     googleCallback, 
     googleLogin, 
     Login, 
+    getCurrentUser,
     register, 
     VerifyEmail, 
     resetPassword, 
@@ -21,6 +22,7 @@ const router = Router();
 router.get("/google", googleLogin);
 router.get("/google/callback", googleCallback);
 router.patch("/complete-profile", VerifyJWT, CompleteProfile);
+router.get("/me", VerifyJWT, getCurrentUser);
 router.post("/register", upload.single("avatar"), UserRegisterValidator(), validate, register);
 router.post("/login", LoginValidator(), validate, Login);
 router.post("/Login", LoginValidator(), validate, Login);

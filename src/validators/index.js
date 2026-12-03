@@ -19,22 +19,38 @@ const UserRegisterValidator = () => {
 
         body("enrollmentNo")
             .notEmpty().withMessage("Enrollment number is required"),
+        body("enrollmentNo")
+            .isInt().withMessage("Enrollment number must contain digits"),
 
         body("branch")
             .notEmpty().withMessage("Branch is required")
             .isIn(["AI-ML", "IIOT", "AI-DS", "AR"]).withMessage("Branch must be one of: AI-ML, IIOT, AI-DS, AR"),
+
+        body("semester")
+            .notEmpty().withMessage("Semester is required")
+            .isInt({ min: 1, max: 8 }).withMessage("Semester must be between 1 and 8")
+            .toInt(),
     ];
 };
 
 const LoginValidator = () => {
     return [
         body("email")
+            .optional({ checkFalsy: true })
             .isEmail().withMessage("Invalid email address")
-            .notEmpty().withMessage("Email is required")
             .trim(),
 
         body("enrollmentNo")
-            .notEmpty().withMessage("Enrollment number is required"),
+            .optional({ checkFalsy: true })
+            .trim()
+            .isInt().withMessage("Enrollment number must contain digits"),
+
+        body().custom((_, { req }) => {
+            if (!req.body.email && !req.body.enrollmentNo) {
+                throw new Error("Email or enrollment number is required");
+            }
+            return true;
+        }),
 
         body("password")
             .notEmpty().withMessage("Password is required"),

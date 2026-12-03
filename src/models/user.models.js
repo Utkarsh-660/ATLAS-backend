@@ -43,6 +43,11 @@ branch:{
     enum:["AI-ML","IIOT","AI-DS","AR"],
     required:false
 },
+semester:{
+    type:Number,
+    enum:[1,2,3,4,5,6,7,8],
+    required:false
+},
 refreshToken:{
     type:String,
     default:null
