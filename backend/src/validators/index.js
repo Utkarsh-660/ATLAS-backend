@@ -57,4 +57,43 @@ const LoginValidator = () => {
     ];
 };
 
-export { UserRegisterValidator, LoginValidator };
+const VALID_BRANCHES = ["AI-ML", "IIOT", "AI-DS", "AR"];
+
+const offeringFieldValidators = (prefix = "") => [
+    body(`${prefix}branch`)
+        .notEmpty().withMessage("Branch is required")
+        .isIn(VALID_BRANCHES).withMessage(`Branch must be one of: ${VALID_BRANCHES.join(", ")}`),
+
+    body(`${prefix}semester`)
+        .notEmpty().withMessage("Semester is required")
+        .isInt({ min: 1, max: 8 }).withMessage("Semester must be between 1 and 8"),
+
+    body(`${prefix}batch`)
+        .notEmpty().withMessage("Batch is required")
+        .trim()
+        .matches(/^\d{4}$/).withMessage("Batch must be a 4-digit year"),
+];
+
+const createSubjectValidator = () => {
+    return [
+        body("name")
+            .notEmpty().withMessage("Subject name is required")
+            .trim(),
+        ...offeringFieldValidators(),
+    ];
+};
+
+const addOfferingsValidator = () => {
+    return [
+        body()
+            .isArray({ min: 1 }).withMessage("Offerings must be a non-empty array"),
+        ...offeringFieldValidators("*."),
+    ];
+};
+
+export {
+    UserRegisterValidator,
+    LoginValidator,
+    createSubjectValidator,
+    addOfferingsValidator,
+};

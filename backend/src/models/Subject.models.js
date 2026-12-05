@@ -28,6 +28,11 @@ const SubjectSchema = new Schema(
                     required: true,
                     trim: true,
                 },
+                batch: {
+                    type: String,
+                    required: true,
+                    trim: true,
+                },
             },
         ],
     },

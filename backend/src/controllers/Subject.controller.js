@@ -2,14 +2,14 @@ import { asyncHandler, ApiError, ApiResponse } from "../utils/index.js";
 import { Subject } from "../models/Subject.models.js";
 
 const createSubject = asyncHandler(async (req, res) => {
-    const { name, branch, semester } = req.body;
+    const { name, branch, semester, batch } = req.body;
 
-    if (!name || !branch || !semester) {
-        throw new ApiError(400, "Name, branch, and semester are required");
+    if (!name || !branch || !semester || !batch) {
+        throw new ApiError(400, "Name, branch, semester, and batch are required");
     }
 
-    // Generate slug from name + branch + semester  e.g. "data-structures-ai-ml-3"
-    const slug = `${name}-${branch}-${semester}`
+    // Generate slug from name + branch + semester + batch e.g. "data-structures-ai-ml-3-2024"
+    const slug = `${name}-${branch}-${semester}-${batch}`
         .toLowerCase()
         .trim()
         .replace(/\s+/g, "-")        // spaces → hyphens
@@ -21,14 +21,14 @@ const createSubject = asyncHandler(async (req, res) => {
     if (existingSubject) {
         throw new ApiError(
             409,
-            `Subject already exists for branch "${branch}", semester "${semester}" with name "${name}"`
+            `Subject already exists for branch "${branch}", semester "${semester}", batch "${batch}" with name "${name}"`
         );
     }
 
     const subject = await Subject.create({
         name,
         slug,
-        offering: [{ branch, semester: String(semester) }],
+        offering: [{ branch, semester: String(semester), batch: String(batch) }],
     });
 
     return res
@@ -51,10 +51,19 @@ const Addofferings = asyncHandler(async (req, res) => {
 
     const exist = (o) =>
         subject.offering.some(
-            (x) => x.branch === o.branch && String(x.semester) === String(o.semester)
+            (x) =>
+                x.branch === o.branch &&
+                String(x.semester) === String(o.semester) &&
+                String(x.batch) === String(o.batch)
         );
 
-    const toAdd = offerings.filter((o) => !exist(o));
+    const toAdd = offerings
+        .filter((o) => !exist(o))
+        .map((o) => ({
+            branch: o.branch,
+            semester: String(o.semester),
+            batch: String(o.batch),
+        }));
     subject.offering.push(...toAdd);
     await subject.save({ validateBeforeSave: false });
 
@@ -69,11 +78,14 @@ const getSubjects = asyncHandler(async (req, res) => {
         throw new ApiError(400, "Invalid semester");
     }
 
+    const batch = req.query.batch || req.query.Batch || req.user?.batch;
+
     const subjects = await Subject.find({
         offering: {
             $elemMatch: {
                 branch: req.user.branch,
                 semester: String(semester),
+                ...(batch ? { batch: String(batch) } : {}),
             },
         },
     }).select("name slug offering");

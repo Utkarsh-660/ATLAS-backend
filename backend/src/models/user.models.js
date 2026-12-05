@@ -48,6 +48,11 @@ semester:{
     enum:[1,2,3,4,5,6,7,8],
     required:false
 },
+batch:{
+    type:String,
+    trim:true,
+    required:false
+},
 refreshToken:{
     type:String,
     default:null
