@@ -33,6 +33,14 @@ const SubjectSchema = new Schema(
                     required: true,
                     trim: true,
                 },
+                pce: {
+                    type: Boolean,
+                    default: false,
+                },
+                oae: {
+                    type: Boolean,
+                    default: false,
+                },
             },
         ],
     },

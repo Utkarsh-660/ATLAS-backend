@@ -6,7 +6,13 @@ import {
   useNavigate,
   useSearchParams,
 } from "react-router-dom";
-import { apiRequest, apiUrl, BRANCHES, SEMESTERS } from "./api.js";
+import {
+  apiRequest,
+  apiUrl,
+  BATCHES,
+  BRANCHES,
+  SEMESTERS,
+} from "./api.js";
 
 const FEATURES = [
   {
@@ -34,6 +40,100 @@ const FEATURES = [
     meta: "Student account",
   },
 ];
+
+const ELECTIVES_BY_SEMESTER = {
+  5: {
+    pce: [
+      "Pattern recognition",
+      "Ethics in AI",
+      "Digital Logic and Computer Organization",
+      "Advanced Machine Learning",
+      "Blockchain Technology",
+      "Data Visualization",
+      "Big Data Analytics",
+    ],
+    oae: [
+      "3D-Printing Technologies",
+      "Mobile Application Development",
+      "Analysis and Design of Algorithms",
+      "Software Engineering",
+      "Internet of Things",
+    ],
+  },
+  6: {
+    pce: [
+      "Predictive Analytics",
+      "Microprocessors",
+      "Parallel Computing",
+      "Web Technologies",
+      "Software Project Management",
+      "Human Computer Interface",
+      "Advanced Optimization Techniques",
+      "Genetic Algorithms",
+      "Meta-heuristic Algorithms",
+      "Natural Language Processing",
+      "Fuzzy Logic",
+    ],
+    oae: [
+      "Operations Management",
+      "Metaverse",
+      "Industry 4.0",
+      "Supply Chain Management",
+      "Software Project Management",
+      "Modeling and Simulation",
+      "Database Management Systems",
+      "Introduction to Robotics",
+    ],
+  },
+  7: {
+    pce: [
+      "Embedded Systems",
+      "Recommender systems",
+      "Quantum Computing",
+      "Cyber Physical Systems",
+      "Network Security and Cryptography",
+      "Social Media Analytics",
+      "Time Series Analysis and Forecasting",
+      "Semantic Web",
+      "Software Testing",
+      "Web Intelligence",
+      "E-Commerce",
+      "Compiler Design",
+      "Introduction to Large Language Models",
+    ],
+    oae: [
+      "Software Metrics",
+      "Introduction to Electric Vehicle",
+      "Web Development",
+      "Modern Manufacturing Processes",
+      "Personal Finance",
+      "Automobile Engineering",
+      "Introduction to smart materials",
+      "Cloud Dew Edge Fog(CDEF) Computing",
+      "Social Media Analytics",
+      "Natural Language Processing",
+    ],
+  },
+};
+
+const ELECTIVE_SELECTION_COUNTS = {
+  5: { pce: 1, oae: 1 },
+  6: { pce: 2, oae: 2 },
+  7: { pce: 2, oae: 2 },
+};
+
+function normalizeSubjectName(name) {
+  return name.trim().replace(/\s+/g, " ").toLowerCase();
+}
+
+function getMatchingOffering(subject, branch, semester, batch) {
+  return subject.offering?.find(
+    (offering) =>
+      offering.branch === branch &&
+      String(offering.semester) === String(semester) &&
+      String(offering.batch) === String(batch),
+  );
+}
 
 function Header({ dashboard = false, onLogout }) {
   return (
@@ -377,6 +477,7 @@ function AuthPage({ signup = false }) {
             enrollmentNo: formData.get("enrollmentNo").trim(),
             branch: formData.get("branch"),
             semester: Number(formData.get("semester")),
+            batch: formData.get("batch").trim(),
           }),
         });
         setMessage(
@@ -474,6 +575,16 @@ function AuthPage({ signup = false }) {
                     }))}
                   />
                 </div>
+                <SelectField
+                  id="batch"
+                  name="batch"
+                  label="Batch"
+                  defaultValue={BATCHES[0]}
+                  options={BATCHES.map((batch) => ({
+                    value: batch,
+                    label: batch,
+                  }))}
+                />
               </>
             ) : (
               <Field
@@ -538,6 +649,7 @@ function CompleteProfile() {
           enrollmentNo: formData.get("enrollmentNo").trim(),
           branch: formData.get("branch"),
           semester: Number(formData.get("semester")),
+          batch: formData.get("batch").trim(),
         }),
       });
       navigate("/dashboard", { replace: true });
@@ -559,8 +671,8 @@ function CompleteProfile() {
           <p className="eyebrow">One last step</p>
           <h1 className="serif">Complete your student profile</h1>
           <p className="auth-intro">
-            Add your enrollment number, branch and semester to load the right
-            curriculum.
+            Add your enrollment number, branch, semester and batch to load the
+            right curriculum.
           </p>
           <form className="auth-form" onSubmit={submit}>
             <Field
@@ -588,6 +700,16 @@ function CompleteProfile() {
               options={SEMESTERS.map((semester) => ({
                 value: semester,
                 label: `Semester ${semester}`,
+              }))}
+            />
+            <SelectField
+              id="batch"
+              name="batch"
+              label="Batch"
+              defaultValue={BATCHES[0]}
+              options={BATCHES.map((batch) => ({
+                value: batch,
+                label: batch,
               }))}
             />
             {error && <p className="notice notice-error">{error}</p>}
@@ -691,6 +813,127 @@ function ResourceList({ units, subjectId, openUnitId, onToggle, topicState }) {
   );
 }
 
+function ElectiveSelectionDialog({
+  semester,
+  subjects,
+  branch,
+  batch,
+  loading,
+  selection,
+  onChange,
+  onCancel,
+  onSave,
+}) {
+  const requirements = ELECTIVE_SELECTION_COUNTS[semester];
+  const catalog = ELECTIVES_BY_SEMESTER[semester];
+  const availableByName = new Map(
+    subjects.map((subject) => [normalizeSubjectName(subject.name), subject]),
+  );
+  const complete = ["pce", "oae"].every(
+    (category) => selection[category].length === requirements[category],
+  );
+
+  return (
+    <div className="elective-backdrop">
+      <section
+        className="elective-dialog"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="elective-dialog-title"
+      >
+        <p className="eyebrow">Semester {semester} electives</p>
+        <h2 className="serif" id="elective-dialog-title">
+          Choose your subjects
+        </h2>
+        <p className="elective-intro">
+          Choose {requirements.pce} PCE and {requirements.oae} OAE subject
+          {requirements.oae > 1 ? "s" : ""} to show them with your core
+          subjects.
+          {semester === 6 && " Each selected PCE also includes its matching lab."}
+        </p>
+        <div className="elective-groups">
+          {["pce", "oae"].map((category) => (
+            <fieldset className="elective-group" key={category}>
+              <legend>
+                {category === "pce"
+                  ? "Program Core Electives"
+                  : "Open Area Electives"}{" "}
+                ({requirements[category]} required)
+              </legend>
+              <div className="elective-options">
+                {catalog[category].map((name) => {
+                  const subject = availableByName.get(normalizeSubjectName(name));
+                  const offering = subject
+                    ? getMatchingOffering(subject, branch, semester, batch)
+                    : undefined;
+                  const isAvailable = Boolean(offering?.[category]);
+                  const checked =
+                    subject && selection[category].includes(subject._id);
+                  const limitReached =
+                    selection[category].length >= requirements[category];
+
+                  return (
+                    <label
+                      className={`elective-option ${
+                        isAvailable ? "" : "elective-option-unavailable"
+                      }`}
+                      key={name}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={Boolean(checked)}
+                        disabled={
+                          loading ||
+                          !isAvailable ||
+                          (!checked && limitReached)
+                        }
+                        onChange={(event) =>
+                          onChange(category, subject._id, event.target.checked)
+                        }
+                      />
+                      <span>
+                        {name}
+                        {!loading && !isAvailable && (
+                          <small>Not offered for this branch, semester and batch</small>
+                        )}
+                      </span>
+                    </label>
+                  );
+                })}
+              </div>
+              <p className="elective-count" aria-live="polite">
+                Selected {selection[category].length} of{" "}
+                {requirements[category]}
+              </p>
+            </fieldset>
+          ))}
+        </div>
+        <p className="elective-count">
+          Choices are enabled when their offerings are available for your
+          branch, semester and batch.
+        </p>
+        <div className="elective-actions">
+          <button
+            className="button button-outline"
+            type="button"
+            onClick={onCancel}
+          >
+            Cancel
+          </button>
+          <button
+            className="button button-dark"
+            type="button"
+            disabled={loading || !complete}
+            onClick={onSave}
+          >
+            Show selected subjects
+          </button>
+        </div>
+      </section>
+    </div>
+  );
+}
+
 function Dashboard() {
   const navigate = useNavigate();
   const [user, setUser] = useState(null);
@@ -703,6 +946,9 @@ function Dashboard() {
   const [loadingProfile, setLoadingProfile] = useState(true);
   const [loadingSubjects, setLoadingSubjects] = useState(false);
   const [error, setError] = useState("");
+  const [electiveDialogOpen, setElectiveDialogOpen] = useState(false);
+  const [electiveSelections, setElectiveSelections] = useState({});
+  const [electiveDraft, setElectiveDraft] = useState({ pce: [], oae: [] });
 
   useEffect(() => {
     let active = true;
@@ -710,8 +956,20 @@ function Dashboard() {
       .then((profile) => {
         if (!active) return;
         setUser(profile);
-        setSemester(profile.semester || 1);
-        if (!profile.branch || !profile.enrollmentNo || !profile.semester) {
+        const profileSemester = profile.semester || 1;
+        setSemester(profileSemester);
+        if (ELECTIVE_SELECTION_COUNTS[profileSemester]) {
+          setElectiveDraft(
+            electiveSelections[profileSemester] || { pce: [], oae: [] },
+          );
+          setElectiveDialogOpen(true);
+        }
+        if (
+          !profile.branch ||
+          !profile.enrollmentNo ||
+          !profile.semester ||
+          !profile.batch
+        ) {
           navigate("/complete-profile", { replace: true });
         }
       })
@@ -799,7 +1057,93 @@ function Dashboard() {
     }
   }
 
-  const allUnits = Object.values(unitsBySubject).flat();
+  function changeSemester(nextSemester) {
+    setSemester(nextSemester);
+    if (ELECTIVE_SELECTION_COUNTS[nextSemester]) {
+      setElectiveDraft(
+        electiveSelections[nextSemester] || { pce: [], oae: [] },
+      );
+      setElectiveDialogOpen(true);
+    } else {
+      setElectiveDialogOpen(false);
+    }
+  }
+
+  function updateElectiveDraft(category, subjectId, checked) {
+    setElectiveDraft((current) => {
+      const currentSelection = current[category];
+      if (checked) {
+        if (
+          currentSelection.includes(subjectId) ||
+          currentSelection.length >= ELECTIVE_SELECTION_COUNTS[semester][category]
+        ) {
+          return current;
+        }
+        return {
+          ...current,
+          [category]: [...currentSelection, subjectId],
+        };
+      }
+
+      return {
+        ...current,
+        [category]: currentSelection.filter((id) => id !== subjectId),
+      };
+    });
+  }
+
+  function saveElectiveSelection() {
+    setElectiveSelections((current) => ({
+      ...current,
+      [semester]: electiveDraft,
+    }));
+    setElectiveDialogOpen(false);
+  }
+
+  const selectedPceIds = new Set(electiveSelections[semester]?.pce || []);
+  const selectedPceLabNames = new Set(
+    subjects
+      .filter((subject) => selectedPceIds.has(subject._id))
+      .map((subject) => normalizeSubjectName(`${subject.name} Lab`)),
+  );
+  const selectedPceLabIds =
+    semester === 6
+      ? subjects
+          .filter((subject) =>
+            selectedPceLabNames.has(normalizeSubjectName(subject.name)),
+          )
+          .map((subject) => subject._id)
+      : [];
+  const selectedIds = new Set([
+    ...selectedPceIds,
+    ...(electiveSelections[semester]?.oae || []),
+    ...selectedPceLabIds,
+  ]);
+  const electiveNames = new Set(
+    [
+      ...(ELECTIVES_BY_SEMESTER[semester]?.pce || []),
+      ...(ELECTIVES_BY_SEMESTER[semester]?.oae || []),
+      ...(semester === 6
+        ? ELECTIVES_BY_SEMESTER[semester].pce.map((name) => `${name} Lab`)
+        : []),
+    ].map(normalizeSubjectName),
+  );
+  const visibleSubjects = subjects.filter((subject) => {
+    const offering = getMatchingOffering(
+      subject,
+      user?.branch,
+      semester,
+      user?.batch,
+    );
+    const isElective =
+      offering?.pce ||
+      offering?.oae ||
+      electiveNames.has(normalizeSubjectName(subject.name));
+    return !isElective || selectedIds.has(subject._id);
+  });
+  const allUnits = visibleSubjects.flatMap(
+    (subject) => unitsBySubject[subject._id] || [],
+  );
   const pdfCount = allUnits.reduce((total, unit) => total + (unit.pdfs?.length || 0), 0);
 
   if (loadingProfile) {
@@ -858,7 +1202,9 @@ function Dashboard() {
               label="Choose semester"
               aria-label="Choose semester"
               value={semester}
-              onChange={(event) => setSemester(Number(event.target.value))}
+              onChange={(event) =>
+                changeSemester(Number(event.target.value))
+              }
               options={SEMESTERS.map((value) => ({
                 value,
                 label: `Semester ${value}`,
@@ -867,7 +1213,7 @@ function Dashboard() {
           </div>
           <div className="stat-card">
             <span className="stat-label">Subjects</span>
-            <strong>{loadingSubjects ? "…" : subjects.length}</strong>
+            <strong>{loadingSubjects ? "…" : visibleSubjects.length}</strong>
           </div>
           <div className="stat-card">
             <span className="stat-label">Units · PDFs</span>
@@ -888,17 +1234,22 @@ function Dashboard() {
           {error && <p className="notice notice-error">{error}</p>}
           {loadingSubjects ? (
             <p className="muted loading-inline">Loading your subjects…</p>
-          ) : subjects.length === 0 && !error ? (
+          ) : visibleSubjects.length === 0 && !error ? (
             <div className="empty-state">
-              <p className="serif">No subjects have been added here yet.</p>
+              <p className="serif">
+                {subjects.length === 0
+                  ? "No subjects have been added here yet."
+                  : "No subjects match your current selection."}
+              </p>
               <span>
-                There are currently no curriculum subjects for this branch and
-                semester.
+                {subjects.length === 0
+                  ? "There are currently no curriculum subjects for this branch and semester."
+                  : "Your core subjects and selected electives will appear here."}
               </span>
             </div>
           ) : (
             <div className="subject-list">
-              {subjects.map((subject) => {
+              {visibleSubjects.map((subject) => {
                 const units = unitsBySubject[subject._id] || [];
                 const isOpen = openSubjectId === subject._id;
                 const fileCount = units.reduce(
@@ -945,6 +1296,19 @@ function Dashboard() {
           )}
         </section>
       </main>
+      {electiveDialogOpen && ELECTIVE_SELECTION_COUNTS[semester] && (
+        <ElectiveSelectionDialog
+          semester={semester}
+          subjects={subjects}
+          branch={user.branch}
+          batch={user.batch}
+          loading={loadingSubjects}
+          selection={electiveDraft}
+          onChange={updateElectiveDraft}
+          onCancel={() => setElectiveDialogOpen(false)}
+          onSave={saveElectiveSelection}
+        />
+      )}
       <Footer />
     </>
   );

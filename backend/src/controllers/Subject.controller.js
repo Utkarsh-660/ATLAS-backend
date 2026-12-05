@@ -2,7 +2,7 @@ import { asyncHandler, ApiError, ApiResponse } from "../utils/index.js";
 import { Subject } from "../models/Subject.models.js";
 
 const createSubject = asyncHandler(async (req, res) => {
-    const { name, branch, semester, batch } = req.body;
+    const { name, branch, semester, batch, pce = false, oae = false } = req.body;
 
     if (!name || !branch || !semester || !batch) {
         throw new ApiError(400, "Name, branch, semester, and batch are required");
@@ -28,7 +28,13 @@ const createSubject = asyncHandler(async (req, res) => {
     const subject = await Subject.create({
         name,
         slug,
-        offering: [{ branch, semester: String(semester), batch: String(batch) }],
+        offering: [{
+            branch,
+            semester: String(semester),
+            batch: String(batch),
+            pce,
+            oae,
+        }],
     });
 
     return res
@@ -49,22 +55,30 @@ const Addofferings = asyncHandler(async (req, res) => {
         throw new ApiError(404, "Subject does not exist");
     }
 
-    const exist = (o) =>
-        subject.offering.some(
+    const findExisting = (o) =>
+        subject.offering.find(
             (x) =>
                 x.branch === o.branch &&
                 String(x.semester) === String(o.semester) &&
                 String(x.batch) === String(o.batch)
         );
 
-    const toAdd = offerings
-        .filter((o) => !exist(o))
-        .map((o) => ({
-            branch: o.branch,
-            semester: String(o.semester),
-            batch: String(o.batch),
-        }));
-    subject.offering.push(...toAdd);
+    for (const offering of offerings) {
+        const existing = findExisting(offering);
+        if (existing) {
+            if (offering.pce !== undefined) existing.pce = offering.pce;
+            if (offering.oae !== undefined) existing.oae = offering.oae;
+            continue;
+        }
+
+        subject.offering.push({
+            branch: offering.branch,
+            semester: String(offering.semester),
+            batch: String(offering.batch),
+            pce: offering.pce ?? false,
+            oae: offering.oae ?? false,
+        });
+    }
     await subject.save({ validateBeforeSave: false });
 
     return res

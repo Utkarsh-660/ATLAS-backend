@@ -32,3 +32,11 @@ export function apiUrl(path) {
 
 export const BRANCHES = ["AI-ML", "IIOT", "AI-DS", "AR"];
 export const SEMESTERS = [1, 2, 3, 4, 5, 6, 7, 8];
+const LAST_BATCH_START_YEAR = new Date().getFullYear() + 10;
+export const BATCHES = Array.from(
+  { length: LAST_BATCH_START_YEAR - 2023 + 1 },
+  (_, index) => {
+    const startYear = 2023 + index;
+    return `${startYear}-${startYear + 4}`;
+  },
+);

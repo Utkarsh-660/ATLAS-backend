@@ -79,12 +79,24 @@ const offeringFieldValidators = (prefix = "") => [
         .matches(BATCH_REGEX).withMessage(BATCH_MSG),
 ];
 
+const electiveFieldValidators = (prefix = "") => [
+    body(`${prefix}pce`)
+        .optional()
+        .isBoolean().withMessage("PCE must be a boolean")
+        .toBoolean(),
+    body(`${prefix}oae`)
+        .optional()
+        .isBoolean().withMessage("OAE must be a boolean")
+        .toBoolean(),
+];
+
 const createSubjectValidator = () => {
     return [
         body("name")
             .notEmpty().withMessage("Subject name is required")
             .trim(),
         ...offeringFieldValidators(),
+        ...electiveFieldValidators(),
     ];
 };
 
@@ -93,6 +105,7 @@ const addOfferingsValidator = () => {
         body()
             .isArray({ min: 1 }).withMessage("Offerings must be a non-empty array"),
         ...offeringFieldValidators("*."),
+        ...electiveFieldValidators("*."),
     ];
 };
 
