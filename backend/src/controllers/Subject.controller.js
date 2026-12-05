@@ -8,7 +8,7 @@ const createSubject = asyncHandler(async (req, res) => {
         throw new ApiError(400, "Name, branch, semester, and batch are required");
     }
 
-    // Generate slug from name + branch + semester + batch e.g. "data-structures-ai-ml-3-2024"
+    
     const slug = `${name}-${branch}-${semester}-${batch}`
         .toLowerCase()
         .trim()
