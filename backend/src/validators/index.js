@@ -1,6 +1,5 @@
 
 import { body } from "express-validator";
-
 const VALID_BRANCHES = ["AI-ML", "IIOT", "AI-DS", "AR"];
 const BATCH_REGEX = /^\d{4}(-\d{4})?$/;
 const BATCH_MSG = "Batch must be a year or year range (e.g. 2026 or 2026-2030)";
