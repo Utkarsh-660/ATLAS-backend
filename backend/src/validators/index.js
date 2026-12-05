@@ -1,7 +1,9 @@
 
 import { body } from "express-validator";
 
-
+const VALID_BRANCHES = ["AI-ML", "IIOT", "AI-DS", "AR"];
+const BATCH_REGEX = /^\d{4}(-\d{4})?$/;
+const BATCH_MSG = "Batch must be a year or year range (e.g. 2026 or 2026-2030)";
 
 const UserRegisterValidator = () => {
     return [
@@ -24,12 +26,17 @@ const UserRegisterValidator = () => {
 
         body("branch")
             .notEmpty().withMessage("Branch is required")
-            .isIn(["AI-ML", "IIOT", "AI-DS", "AR"]).withMessage("Branch must be one of: AI-ML, IIOT, AI-DS, AR"),
+            .isIn(VALID_BRANCHES).withMessage(`Branch must be one of: ${VALID_BRANCHES.join(", ")}`),
 
         body("semester")
             .notEmpty().withMessage("Semester is required")
             .isInt({ min: 1, max: 8 }).withMessage("Semester must be between 1 and 8")
             .toInt(),
+
+        body("batch")
+            .notEmpty().withMessage("Batch is required")
+            .trim()
+            .matches(BATCH_REGEX).withMessage(BATCH_MSG),
     ];
 };
 
@@ -57,8 +64,6 @@ const LoginValidator = () => {
     ];
 };
 
-const VALID_BRANCHES = ["AI-ML", "IIOT", "AI-DS", "AR"];
-
 const offeringFieldValidators = (prefix = "") => [
     body(`${prefix}branch`)
         .notEmpty().withMessage("Branch is required")
@@ -71,7 +76,7 @@ const offeringFieldValidators = (prefix = "") => [
     body(`${prefix}batch`)
         .notEmpty().withMessage("Batch is required")
         .trim()
-        .matches(/^\d{4}(?:-\d{4})?$/).withMessage("Batch must be a 4-digit year or a year range"),
+        .matches(BATCH_REGEX).withMessage(BATCH_MSG),
 ];
 
 const createSubjectValidator = () => {
