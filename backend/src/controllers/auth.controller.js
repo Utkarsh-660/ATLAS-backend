@@ -105,7 +105,7 @@ if(!user){
     }
   
 }
-const needsProfile = !user.enrollmentNo || !user.branch || !user.semester;
+const needsProfile = !user.enrollmentNo || !user.branch || !user.semester || !user.batch;
 
 const { accessToken, refreshToken } = await generateTokensAndSave(user);
 
@@ -125,17 +125,20 @@ return res
     const CompleteProfile= asyncHandler(async(req,res)=>{
 const {enrollmentNo, semester}=req.body;
 const branch = req.body.branch || req.body.Branch;
+const batch = req.body.batch || req.body.Batch;
 
     const normalizedBranch = (branch || "").trim();
+    const normalizedBatch = String(batch || "").trim();
     const numericSemester = Number(semester);
     if (
         !/^\d+$/.test(String(enrollmentNo || "")) ||
         !["AI-ML", "IIOT", "AI-DS", "AR"].includes(normalizedBranch) ||
         !Number.isInteger(numericSemester) ||
         numericSemester < 1 ||
-        numericSemester > 8
+        numericSemester > 8 ||
+        !/^\d{4}(-\d{4})?$/.test(normalizedBatch)
     ) {
-        throw new ApiError(400, "Enter a valid enrollment number, branch, and semester");
+        throw new ApiError(400, "Enter a valid enrollment number, branch, semester, and batch");
 }
 
 const alreadyTaken=await User.findOne({
@@ -149,7 +152,8 @@ const user = await User.findByIdAndUpdate(
         req.user._id,
         { $set: { enrollmentNo: enrollmentNo,
              branch: normalizedBranch,
-             semester: numericSemester } },
+             semester: numericSemester,
+             batch: normalizedBatch } },
         { new: true, runValidators: true }
     ).select("-password -refreshToken");
  return res
@@ -159,7 +163,7 @@ const user = await User.findByIdAndUpdate(
     })
 
 const register = asyncHandler(async (req, res) => {
-    const { name, email, password, enrollmentNo, branch, semester } = req.body;
+    const { name, email, password, enrollmentNo, branch, semester, batch } = req.body;
     const avatarFile = req.file;
 
     let uploadedAvatar = null;
@@ -187,6 +191,7 @@ const register = asyncHandler(async (req, res) => {
             enrollmentNo,
             branch,
             semester,
+            batch,
             avatar: uploadedAvatar ? { url: uploadedAvatar.secure_url } : { url: "" },
         });
 
@@ -279,7 +284,7 @@ return res
 
 const getCurrentUser = asyncHandler(async (req, res) => {
     const user = await User.findById(req.user._id).select(
-        "name email avatar enrollmentNo branch semester isEmailVerified"
+        "name email avatar enrollmentNo branch semester batch isEmailVerified"
     );
     return res
         .status(200)
