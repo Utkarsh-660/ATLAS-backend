@@ -71,7 +71,7 @@ const offeringFieldValidators = (prefix = "") => [
     body(`${prefix}batch`)
         .notEmpty().withMessage("Batch is required")
         .trim()
-        .matches(/^\d{4}$/).withMessage("Batch must be a 4-digit year"),
+        .matches(/^\d{4}(?:-\d{4})?$/).withMessage("Batch must be a 4-digit year or a year range"),
 ];
 
 const createSubjectValidator = () => {
